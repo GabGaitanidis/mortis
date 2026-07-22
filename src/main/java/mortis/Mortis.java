@@ -16,11 +16,19 @@ import mortis.ai.Memory;
 import mortis.core.Command;
 import mortis.core.CommandRouter;
 import mortis.core.ConvertToJson;
+import mortis.modules.browser.BroswerModule;
+import mortis.modules.calendar.CalendarModule;
+import mortis.modules.file.FileModule;
+import mortis.modules.memory.MemoryModule;
+import mortis.modules.question.QuestionModule;
+import mortis.modules.system.SystemModule;
+import mortis.modules.unknown.UnknownModule;
+import mortis.modules.user.UserFactsModule;
 import mortis.speech.SttBridge;
 import mortis.speech.TtsBridge;
 import mortis.speech.WaitWakeWord;
 import mortis.ui.TextModeWindow;
-
+import mortis.core.Module;
 public class Mortis {
     private static volatile boolean shuttingDown = false;
 
@@ -32,7 +40,17 @@ public class Mortis {
         sttBridge.start();
         Memory memory = new Memory();
         List<ActivityRecord> memoryData = memory.getRecentRecords();
-        AIManager manager = new AIManager(sttBridge, ttsBridge);
+        List<Module> modules = List.of(
+            new FileModule(),
+            new BroswerModule(),
+            new QuestionModule(),
+            new UnknownModule(),
+            new MemoryModule(),
+            new CalendarModule(),
+            new UserFactsModule(),
+            new SystemModule()
+        );
+        AIManager manager = new AIManager(sttBridge, ttsBridge, modules);
         CommandRouter router = new CommandRouter(ttsBridge);
         ObjectMapper mapper = new ObjectMapper();
 
