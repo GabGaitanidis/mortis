@@ -30,7 +30,7 @@ public class MemoryModule implements Module{
             return;
         }
         String answer = formatField(record, field);
-        speak(answer, ttsBridge);
+        ttsBridge.speak(answer);
     }
 
      private String formatField(ActivityRecord record, String field) {
@@ -49,16 +49,27 @@ public class MemoryModule implements Module{
         return DateTimeFormatter.ofPattern("MMMM d 'at' h:mm a").format(dt);
     }
     @Override
-    public void execute(Command command, TtsBridge ttsBridge) throws IOException {
+    public String execute(Command command, TtsBridge ttsBridge) throws IOException {
         switch (command.getAction()) {
             case "recall":
                 recall(command.getParams(), ttsBridge);
-                break;
+                return "";
             case "store":
-                speak("I will remember that", ttsBridge);
-                break;
+                return "I will remember that";
+                
             default:
-                break;
+                return "";
         }
+    }
+
+
+    @Override
+    public String getName() {
+        return "";
+    }
+
+    @Override
+    public String getDescription() {
+        return "";
     }
 }

@@ -6,18 +6,32 @@ import mortis.speech.TtsBridge;
 
 public class QuestionModule implements Module {
     @Override
-    public void execute(Command command, TtsBridge ttsBridge) {
+    public String execute(Command command, TtsBridge ttsBridge) {
         Object answer = command.get("answer");
         Object question = command.get("question");
 
         if (answer != null) {
-            speak(answer.toString(), ttsBridge);
+            return answer.toString();
         } else if (question != null) {
-            speak("I don't know the answer to: " + question.toString(), ttsBridge);
+            return "I don't know the answer to: " + question.toString();
         } else {
-            speak("I cannot answer that question", ttsBridge);
+            return "I cannot answer that question";
         }
     }
 
+
+    @Override
+    public String getName() {
+        return "question";
+    }
+
+    @Override
+    public String getDescription() {
+        return """
+                - question:
+      - answer: return a single-element array with the final answer in params.answer. Do not add a separate top-level question field.
+                """;
+    }
+    
     
 }

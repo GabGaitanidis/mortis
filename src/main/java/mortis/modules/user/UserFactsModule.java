@@ -7,6 +7,7 @@ import mortis.core.Module;
 import mortis.speech.TtsBridge;
 
 public class UserFactsModule implements Module {
+
     private final UserFactsHandler handler;
 
     public UserFactsModule() throws IOException {
@@ -14,44 +15,63 @@ public class UserFactsModule implements Module {
     }
 
     @Override
-    public void execute(Command command, TtsBridge ttsBridge) throws IOException {
+    public String execute(Command command, TtsBridge ttsBridge) throws IOException {
+
         switch (command.getAction()) {
+
             case "get_fact":
                 try {
                     String value = handler.get(command.get("key").toString());
+
                     if (value == null) {
-                        speak("I don't have that stored.", ttsBridge);
-                        return;
+                        return "I don't have that stored.";
                     }
-                    speak(value, ttsBridge);
+
+                    return value;
+
                 } catch (Exception e) {
-                    speak("I cannot find that right now", ttsBridge);
+                    return "I cannot find that right now.";
                 }
-                break;
 
             case "set_fact":
                 try {
-                    handler.set(command.get("key").toString(), command.get("value").toString());
-                    speak("Looks like I learned something", ttsBridge);
+                    handler.set(
+                            command.get("key").toString(),
+                            command.get("value").toString());
+
+                    return "Looks like I learned something.";
+
                 } catch (Exception e) {
-                    speak("Something came up check logs", ttsBridge);
+                    return "Something went wrong. Check the logs.";
                 }
-                break;
 
             case "forget_fact":
                 try {
                     handler.forget(command.get("key").toString());
-                    speak("I've forgotten that.", ttsBridge);
+
+                    return "I've forgotten that.";
+
                 } catch (Exception e) {
-                    speak("Something came up check logs", ttsBridge);
+                    return "Something went wrong. Check the logs.";
                 }
-                break;
 
             default:
-                speak("I don't know how to do that with your info.", ttsBridge);
-                break;
+                return "I don't know how to do that with your info.";
         }
     }
 
-    
+    @Override
+    public String getName() {
+        return "user";
+    }
+
+    @Override
+    public String getDescription() {
+        return """
+            user
+            - set_fact(key, value)
+            - get_fact(key)
+            - forget_fact(key)
+            """;
+    }
 }

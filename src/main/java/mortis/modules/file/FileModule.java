@@ -5,12 +5,14 @@ import java.io.IOException;
 
 import mortis.core.*;
 import java.nio.file.Path;
+
+
 import mortis.speech.TtsBridge;
 
 public class FileModule implements Module{
 
     @Override
-    public void execute(Command command, TtsBridge ttsBridge) throws IOException {
+    public String execute(Command command, TtsBridge ttsBridge) throws IOException {
         Object path = command.get("path");
         if (path == "") {
             path = "Desktop";
@@ -21,40 +23,56 @@ public class FileModule implements Module{
             case "create":
                 try {
                     handler.createFile();
-                    speak("File created", ttsBridge);
+                    return "File created";
                 } catch(IOException e ) {
-                    speak("I cannot create the file", ttsBridge);
+                    return "I cannot create the file";
                 }
-                break;
             case "read":
                 try {
                     String content = handler.readFile();
                     System.out.println(content);
-                    speak("File contents: " + content, ttsBridge );
+                    return "File contents: " + content;
                 } catch (Exception e) {
-                    speak("I cannot read the file", ttsBridge);
+                    return "I cannot read the file";
                 }
-                break;
 
             case "write":
                 try {
                     handler.writeFile((String) command.get("content"));
-                    speak("File written successfully", ttsBridge);
+                    return "File written successfully";
                 } catch (Exception e) {
-                    speak("I cannot write to the file", ttsBridge);
+                    return "I cannot write to the file";
                 }
-                break;
 
             case "delete":
                 try {
                     handler.deleteFile();
-                    speak("File deleted successfully", ttsBridge);
+                    return "File deleted successfully";
                 } catch (Exception e) {
-                    speak("I cannot delete the file", ttsBridge);
+                    return "I cannot delete the file";
                 }
-                break;
+            default:
+                return "Something went wrong with actions";
             
         }
+    }
+
+    @Override
+    public String getName() {
+        return "file";
+    }
+
+
+    @Override
+    public String getDescription() {
+        return """
+                - create_folder: params MUST include "path" (string)
+      - create: params MUST include "path" (string)
+      - write: params MUST include "path" (string) and "content" (string; use "" if no content was specified — if content is "", use action "create" instead)
+      - read: params MUST include "path" (string)
+      - delete: params MUST include "path" (string)
+
+                """;
     }
 
 }

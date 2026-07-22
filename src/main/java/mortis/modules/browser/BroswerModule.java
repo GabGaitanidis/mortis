@@ -9,7 +9,7 @@ import mortis.core.*;
 import mortis.speech.TtsBridge;
 public class BroswerModule implements Module{
      @Override
-     public void execute(Command command, TtsBridge ttsBridge) throws IOException, URISyntaxException {
+     public String execute(Command command, TtsBridge ttsBridge) throws IOException, URISyntaxException {
         BrowserHandler handler = new BrowserHandler((String) command.get("url"));
 
         switch (command.getAction()) {
@@ -20,17 +20,30 @@ public class BroswerModule implements Module{
                     if (host.startsWith("www.")) host = host.substring(4);
                     int dot = host.lastIndexOf('.');
                     if (dot > 0) host = host.substring(0, dot);
-                    speak("Opening " + host, ttsBridge);
+                    // speak("Opening " + host, ttsBridge);
+                    return "Opening" + host;
                 } catch (Exception e) {
-                    speak("I cannot open that URL", ttsBridge);
+                    // speak("I cannot open that URL", ttsBridge);
+                    return "I cannot open that URL";
                 }
-                break;
         
             default:
-                break;
+                return "Something went wrong with the action";
         }
      }
 
     
+     @Override
+     public String getName() {
+        return "broswer";
+     }
+
+     @Override
+     public String getDescription() {
+        return "- open: params MUST include \"url\" (string)\n";
+     }
+
      
+
+
 }

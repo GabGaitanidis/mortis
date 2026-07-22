@@ -24,32 +24,56 @@ public class CalendarModule implements Module {
     }
 
     @Override
-    public void execute(Command command, TtsBridge ttsBridge) throws IOException, URISyntaxException {
+    public String execute(Command command, TtsBridge ttsBridge) throws IOException, URISyntaxException {
         if (handler == null) {
-            speak("Calendar isn't available right now.", ttsBridge);
-            return;
+            return "Calendar isn't available right now.";
         }
 
         switch (command.getAction()) {
             case "get_today_events":
                 try {
                     List<Event> events = handler.getTodayEvents();
-                    speak(formatEvents(events), ttsBridge);
+                    return formatEvents(events);
                 } catch (Exception e) {
-                    speak("I couldn't reach your calendar.", ttsBridge);
+                    return "I couldn't reach your calendar.";
                 }
-                break;
             case "create_event":
                 try {
                     Event event = handler.createEvent(command.get("summary").toString(), parseDateTime(command.get("start")), parseDateTime(command.get("end")));
-                    speak("I will add this to your calendar with the summary: "  + event.getSummary(), ttsBridge);
+                    return "I will add this to your calendar with the summary: "  + event.getSummary();
                 } catch (Exception e) {
                     System.out.println(e.getMessage());
-                    speak("I cant add this to your calendar", ttsBridge);
+                    return "I cant add this to your calendar";
                 }
+            default:
+                return "Something went wrong with actions";
           
         }
     }
+
+
+    @Override
+    public String getName() {
+        return "calendar";
+    } 
+
+    @Override
+    public String getDescription() {
+        return "- get_today_events: params may be empty. Use this when the user asks what's on their schedule/calendar today.\n" + //
+                        "  - create_event: params MUST include:\n" + //
+                        "    - \"summary\" (string): a short title for the event\n" + //
+                        "    - \"start\" (string): exact ISO-8601 local datetime, format \"yyyy-MM-ddTHH:mm:ss\" — e.g. \"2026-07-11T15:30:00\"\n" + //
+                        "    - \"end\" (string): same format as \"start\"\n" + //
+                        "    Do NOT include a timezone offset or the letter \"Z\" — local time only, no suffix.\n" + //
+                        "    Use CURRENT_DATETIME (provided in context) to resolve relative dates/times like \"today\", \"tomorrow\",\n" + //
+                        "    \"in an hour\", or a bare time with no date.\n" + //
+                        "    If no duration or end time is given, set \"end\" to \"start\" plus 1 hour.\n" + //
+                        "      - Use when the request is unclear or doesn't fit any other module.";
+    }
+
+
+
+
 
     private String formatEvents(List<Event> events) {
         if (events == null || events.isEmpty()) {
