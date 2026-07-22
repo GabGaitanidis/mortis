@@ -7,6 +7,7 @@ import java.net.http.*;
 import java.time.Duration;
 import java.util.List;
 import mortis.core.Module;
+import mortis.user.UserProfile;
 import mortis.utils.Env;
 
 public class GroqClient {
@@ -24,9 +25,13 @@ public class GroqClient {
         this.modules = modules;
     }
 
+    public GroqClient() {
+      this.modules = null;
+    }
+
     public String ask(String userInput, List<String> knownFiles, List<String> knownApps,
                       ActivityMemory recentMemory, List<ActivityRecord> memoryData,
-                      List<ActivityRecord> relevantMatches, String userFacts) throws Exception {
+                      List<ActivityRecord> relevantMatches, UserProfile userFacts) throws Exception {
 
         PromptBuilder builder = new PromptBuilder(modules);
         String systemPrompt = builder.build(
@@ -54,6 +59,32 @@ public class GroqClient {
             return fallbackResponse(userInput);
         }
     }
+
+
+    public String ask(String userInput) throws Exception {
+            String systemPrompt = userInput;
+
+            JsonObject payload = new JsonObject();
+            payload.addProperty("model", "llama-3.3-70b-versatile");
+            payload.addProperty("temperature", 0.2);
+
+            JsonArray messages = new JsonArray();
+            messages.add(message("system", systemPrompt));
+            messages.add(message("user", userInput));
+            payload.add("messages", messages);
+
+            try {
+                HttpResponse<String> response = sendRequest(payload, 0);
+                return extractContent(response.body());
+            } catch(IOException e) {
+                System.err.println("Groq request failed: " + e.getMessage());
+                return fallbackResponse(userInput);
+            }
+    }
+
+
+
+
 
     private JsonObject message(String role, String content) {
         JsonObject obj = new JsonObject();
