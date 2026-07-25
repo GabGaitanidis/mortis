@@ -5,15 +5,18 @@ import java.io.IOException;
 import java.net.URI;
 import java.net.http.*;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import mortis.core.Module;
-import mortis.user.UserProfile;
+import mortis.modules.conversation.ConversationModule;
+import mortis.modules.user.userprofile.ProfileStore;
+import mortis.modules.user.userprofile.UserProfile;
 import mortis.utils.Env;
 
 public class GroqClient {
     private static final String API_KEY = Env.get("GROQ_API_KEY", "");
     private static final String URL = "https://api.groq.com/openai/v1/chat/completions";
-
+    private ConversationModule conversationModule;
     private final HttpClient client = HttpClient.newBuilder()
             .version(HttpClient.Version.HTTP_1_1)
             .connectTimeout(Duration.ofSeconds(10))
@@ -21,17 +24,22 @@ public class GroqClient {
 
     private final List<Module> modules;
 
-    public GroqClient(List<Module> modules) {
+    public GroqClient(List<Module> modules, ProfileStore profileStore) {
+        this.conversationModule = new ConversationModule(this, profileStore);
         this.modules = modules;
+        this.modules.add(conversationModule);
     }
 
     public GroqClient() {
       this.modules = null;
     }
-
+    public List<Module> getModules() {
+        return modules;
+    }
     public String ask(String userInput, List<String> knownFiles, List<String> knownApps,
                       ActivityMemory recentMemory, List<ActivityRecord> memoryData,
                       List<ActivityRecord> relevantMatches, UserProfile userFacts) throws Exception {
+        
 
         PromptBuilder builder = new PromptBuilder(modules);
         String systemPrompt = builder.build(
@@ -63,7 +71,6 @@ public class GroqClient {
 
     public String ask(String userInput) throws Exception {
             String systemPrompt = userInput;
-
             JsonObject payload = new JsonObject();
             payload.addProperty("model", "llama-3.3-70b-versatile");
             payload.addProperty("temperature", 0.2);

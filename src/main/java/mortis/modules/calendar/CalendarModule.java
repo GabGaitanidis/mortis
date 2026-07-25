@@ -35,6 +35,7 @@ public class CalendarModule implements Module {
                     List<Event> events = handler.getTodayEvents();
                     return formatEvents(events);
                 } catch (Exception e) {
+                    System.out.println(e.getMessage());
                     return "I couldn't reach your calendar.";
                 }
             case "create_event":

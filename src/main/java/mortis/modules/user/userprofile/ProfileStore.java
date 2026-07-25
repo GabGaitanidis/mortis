@@ -1,4 +1,4 @@
-package mortis.user;
+package mortis.modules.user.userprofile;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -18,6 +18,7 @@ public class ProfileStore {
     private final Path path = Path.of(Env.get("PROFILE_PATH", null).toString());
 
     public UserProfile load() {
+        System.out.println(path);
         try {
             File file = path.toFile();
             if (!file.exists()) {
@@ -34,29 +35,16 @@ public class ProfileStore {
         if (!update.changed) return;
 
         for (ProfileUpdate.Op op : update.updates) {
-            List<String> field = getFieldList(profile, op.field);
-            if (field == null) {
-                System.err.println("Unknown profile field, skipping: " + op.field);
-                continue;
-            }
-            if (op.operation.equals("add") && !field.contains(op.value)) {
-                field.add(op.value);
-            } else if (op.operation.equals("remove")) {
-                field.remove(op.value);
+            List<String> values = profile.getOrCreateField(op.field);
+
+            switch (op.operation) {
+                case "add" -> { if (!values.contains(op.value)) values.add(op.value); }
+                case "remove" -> values.remove(op.value);
+                case "set" -> { values.clear(); values.add(op.value); }
+                default -> System.err.println("Unknown operation: " + op.operation);
             }
         }
         save(profile);
-    }
-
-    private List<String> getFieldList(UserProfile profile, String fieldName) {
-        return switch (fieldName) {
-            case "interests" -> profile.getInterests();
-            case "currentProjects" -> profile.getCurrentProjects();
-            case "completedProjects" -> profile.getCompletedProjects();
-            case "goals" -> profile.getGoals();
-            case "preferences" -> profile.getPreferences();
-            default -> null;
-        };
     }
 
     private void save(UserProfile profile) {

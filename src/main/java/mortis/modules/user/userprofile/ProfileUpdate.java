@@ -1,4 +1,4 @@
-package mortis.user;
+package mortis.modules.user.userprofile;
 
 import java.util.List;
 

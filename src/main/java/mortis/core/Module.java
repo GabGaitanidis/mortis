@@ -7,6 +7,6 @@ import mortis.speech.TtsBridge;
 public interface Module  {
     String getName();
     String getDescription();
-    String execute(Command command, TtsBridge ttsBridge) throws IOException, URISyntaxException, InterruptedException;
+    String execute(Command command, TtsBridge ttsBridge) throws IOException, URISyntaxException, InterruptedException, Exception;
     
 } 

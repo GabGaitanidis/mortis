@@ -4,27 +4,25 @@ import java.io.FileNotFoundException;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
-import mortis.core.Module;
-import mortis.modules.user.UserFactsHandler;
+import mortis.modules.user.userprofile.ProfileStore;
+import mortis.modules.user.userprofile.ProfileUpdate;
+import mortis.modules.user.userprofile.ProfileUpdater;
+import mortis.modules.user.userprofile.UserProfile;
 import mortis.speech.*;
-import mortis.user.ProfileStore;
-import mortis.user.ProfileUpdate;
-import mortis.user.ProfileUpdater;
-import mortis.user.UserProfile;
 
 public class AIManager {
-    private final GroqClient client;
+    public final GroqClient client;
     private final SttBridge sttBridge;
     private final TtsBridge ttsBridge;
     private ProfileStore profileStore;
     private ProfileUpdater profileUpdater;
 
-    public AIManager(SttBridge sttBridge, TtsBridge ttsBridge, List<Module> modules) {
-        this.client = new GroqClient(modules);
+    public AIManager(SttBridge sttBridge, TtsBridge ttsBridge, GroqClient client, ProfileStore profileStore) {
+        this.client = client;
         this.sttBridge = sttBridge;
         this.ttsBridge = ttsBridge;
-        this.profileStore = new ProfileStore();
-        this.profileUpdater = new ProfileUpdater();
+        this.profileStore = profileStore;
+        this.profileUpdater = new ProfileUpdater(client, new PromptBuilder(client.getModules()));
     }
 
     public String getData(ActivityMemory recentMemory, List<ActivityRecord> memoryData, Memory memory) throws Exception {

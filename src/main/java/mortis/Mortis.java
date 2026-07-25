@@ -2,7 +2,9 @@ package mortis;
 
 import java.io.BufferedReader;
 import java.io.FileNotFoundException;
+import java.io.IOException;
 import java.io.InputStreamReader;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -12,6 +14,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import mortis.ai.AIManager;
 import mortis.ai.ActivityMemory;
 import mortis.ai.ActivityRecord;
+import mortis.ai.GroqClient;
 import mortis.ai.Memory;
 import mortis.core.Command;
 import mortis.core.CommandRouter;
@@ -24,6 +27,7 @@ import mortis.modules.question.QuestionModule;
 import mortis.modules.system.SystemModule;
 import mortis.modules.unknown.UnknownModule;
 import mortis.modules.user.UserFactsModule;
+import mortis.modules.user.userprofile.ProfileStore;
 import mortis.speech.SttBridge;
 import mortis.speech.TtsBridge;
 import mortis.speech.WaitWakeWord;
@@ -40,19 +44,26 @@ public class Mortis {
         sttBridge.start();
         Memory memory = new Memory();
         List<ActivityRecord> memoryData = memory.getRecentRecords();
-        List<Module> modules = List.of(
+        List<Module> modules = new ArrayList<>(List.of(
             new FileModule(),
             new BroswerModule(),
-            new QuestionModule(),
             new UnknownModule(),
             new MemoryModule(),
             new CalendarModule(),
-            new UserFactsModule(),
             new SystemModule()
-        );
-        AIManager manager = new AIManager(sttBridge, ttsBridge, modules);
-        CommandRouter router = new CommandRouter(ttsBridge);
-        ObjectMapper mapper = new ObjectMapper();
+        ));
+
+        ProfileStore profileStore = new ProfileStore();
+        modules.add(new UserFactsModule(profileStore));
+
+        GroqClient client = new GroqClient(modules, profileStore); 
+        modules.add(new QuestionModule(client));
+
+        System.out.println(modules);
+AIManager manager = new AIManager(sttBridge, ttsBridge, client, profileStore);
+CommandRouter router = new CommandRouter(ttsBridge, client, profileStore);
+ObjectMapper mapper = new ObjectMapper();
+        
 
         if (args.length > 0 && args[0].equals("--text")) {
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
@@ -103,35 +114,88 @@ public class Mortis {
             runVoiceNode(manager, router, mapper, ttsBridge, memoryData, memory);
         }
     }
-    private static void runVoiceNode(AIManager manager, CommandRouter router, ObjectMapper mapper, TtsBridge ttsBridge, List<ActivityRecord> memoryData, Memory memory) throws Exception {
-        ActivityMemory recentMemory = new ActivityMemory();
-        String data = manager.getData(recentMemory, memoryData, memory);
-        
-        while (data != null && !shuttingDown) {
-            JsonNode jsonData = ConvertToJson.convertToJson(data);
-            System.out.println(jsonData);
-            if (jsonData == null) {
-                return;
-            } else if (jsonData.isArray()) {
-                for (JsonNode item : jsonData) {
-                    try {
-                        handleItem(item, router, manager, mapper, recentMemory, memory);
-                    } catch (Exception e) {
-                        System.err.println("Command failed: " + e.getMessage());
-                        ttsBridge.speak("Sorry, something went wrong with that.");
-                    }
-                }
-            } else {
-                try {
-                    handleItem(jsonData, router, manager, mapper, recentMemory, memory);
-                } catch (Exception e) {
-                    System.err.println("Command failed: " + e.getMessage());
-                    ttsBridge.speak("Sorry, something went wrong with that.");
-                }
-            }
-            if (shuttingDown) return;
-            data = manager.getData(recentMemory, memoryData, memory);
+   private static void runVoiceNode(AIManager manager, CommandRouter router, ObjectMapper mapper, TtsBridge ttsBridge, List<ActivityRecord> memoryData, Memory memory) throws Exception {
+    ActivityMemory recentMemory = new ActivityMemory();
+    String data = manager.getData(recentMemory, memoryData, memory);
+
+    while (data != null && !shuttingDown) {
+        JsonNode jsonData = ConvertToJson.convertToJson(data);
+        System.out.println(jsonData);
+        if (jsonData == null) {
+            return;
         }
+
+        try {
+            processItems(jsonData, router, mapper, recentMemory, memory);
+        } catch (Exception e) {
+            System.err.println("Command batch failed: " + e.getMessage());
+            ttsBridge.speak("Sorry, something went wrong with that.");
+        }
+
+        if (shuttingDown) return;
+        data = manager.getData(recentMemory, memoryData, memory);
+    }
+}
+
+    public static String processTextInput(String line, AIManager manager, CommandRouter router,
+                                            ObjectMapper mapper, ActivityMemory sessionMemory,
+                                            List<ActivityRecord> memoryData, Memory memory) throws Exception {
+        if (line == null || line.isBlank()) {
+            return null;
+        }
+        String data = manager.getData(sessionMemory, memoryData, memory, line);
+        if (data == null) return null;
+
+        JsonNode jsonData = ConvertToJson.convertToJson(data);
+        System.out.println(jsonData);
+
+        try {
+            processItems(jsonData, router, mapper, sessionMemory, memory);
+        } catch (Exception e) {
+            System.err.println("Command batch failed: " + e.getMessage());
+        }
+
+        return jsonData.toString();
+    }
+
+
+    private static void processItems(JsonNode jsonData, CommandRouter router, ObjectMapper mapper,
+                                    ActivityMemory recentMemory, Memory memory) throws Exception {
+        List<Command> commands = new ArrayList<>();
+
+        if (jsonData.isArray()) {
+            for (JsonNode item : jsonData) {
+                commands.add(buildCommandAndRecord(item, mapper, recentMemory, memory));
+            }
+        } else {
+            commands.add(buildCommandAndRecord(jsonData, mapper, recentMemory, memory));
+        }
+
+        router.RouteAll(commands);
+    }
+
+    private static Command buildCommandAndRecord(JsonNode item, ObjectMapper mapper,
+                                                ActivityMemory recentMemory, Memory memory) throws IOException {
+        Map<String, Object> paramsMap = mapper.convertValue(
+            item.get("params"),
+            new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() {}
+        );
+
+        Command command = new Command(
+            item.get("activityName").asText(),
+            item.get("module").asText(),
+            item.get("action").asText(),
+            paramsMap
+        );
+
+        String module = item.get("module").asText();
+        if (!"memory".equals(module)) {
+            ActivityRecord record = convertToActivityRecord(item);
+            recentMemory.add(record);
+            memory.add(record);
+        }
+
+        return command;
     }
 
    private static void runTextMode(AIManager manager, CommandRouter router, ObjectMapper mapper,
@@ -148,55 +212,8 @@ public class Mortis {
 }
 
 
-    public static String processTextInput(String line, AIManager manager, CommandRouter router,
-                                            ObjectMapper mapper, ActivityMemory sessionMemory,
-                                            List<ActivityRecord> memoryData, Memory memory) throws Exception {
-        if (line == null || line.isBlank()) {
-            return null;
-        }
-        String data = manager.getData(sessionMemory, memoryData, memory, line);
-        if (data == null) return null;
-
-        JsonNode jsonData = ConvertToJson.convertToJson(data);
-        System.out.println(jsonData);
-
-        if (jsonData.isArray()) {
-            for (JsonNode item : jsonData) {
-                try {
-                    handleItem(item, router, manager, mapper, sessionMemory, memory);
-                } catch (Exception e) {
-                    System.err.println("Command failed: " + e.getMessage());
-                }
-            }
-        } else {
-            try {
-                handleItem(jsonData, router, manager, mapper, sessionMemory, memory);
-            } catch (Exception e) {
-                System.err.println("Command failed: " + e.getMessage());
-            }
-        }
-
-        return jsonData.toString();
-    }
-
-    private static void handleItem(JsonNode item, CommandRouter router, AIManager manager, ObjectMapper mapper, ActivityMemory recentMemory, Memory memory) throws Exception {
-        Map<String, Object> paramsMap = mapper.convertValue(
-            item.get("params"),
-            new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() {}
-        );
-        router.Route(new Command(
-            item.get("module").asText(),
-            item.get("action").asText(),
-            paramsMap
-        ));
-        String module = item.get("module").asText();
-        if (!"memory".equals(module)) {
-            ActivityRecord record = convertToActivityRecord(item);
-            recentMemory.add(record);
-            memory.add(record);
-        }
-    }
-
+  
+   
     private static ActivityRecord convertToActivityRecord(JsonNode item) {
         String activityName = item.get("activityName").asText();
         String module = item.get("module").asText();
