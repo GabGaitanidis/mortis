@@ -9,42 +9,31 @@ import com.google.api.services.calendar.model.Event;
 
 import mortis.core.Command;
 import mortis.core.Module;
-import mortis.speech.TtsBridge;
+import mortis.speech.SpeechOutput;
 
 public class CalendarModule implements Module {
 
     private CalendarHandler handler;
 
-    public CalendarModule() {
-        try {
-            this.handler = new CalendarHandler();
-        } catch (Exception e) {
-            System.err.println("Failed to initialize CalendarHandler: " + e.getMessage());
-        }
-    }
-
     @Override
-    public String execute(Command command, TtsBridge ttsBridge) throws IOException, URISyntaxException {
-        if (handler == null) {
-            return "Calendar isn't available right now.";
-        }
-
+    public String execute(Command command, SpeechOutput speechOutput) throws IOException, URISyntaxException {
         switch (command.getAction()) {
             case "get_today_events":
                 try {
-                    List<Event> events = handler.getTodayEvents();
+                    List<Event> events = getHandler().getTodayEvents();
                     return formatEvents(events);
                 } catch (Exception e) {
-                    System.out.println(e.getMessage());
-                    return "I couldn't reach your calendar.";
+                    return calendarFailure(e);
                 }
             case "create_event":
                 try {
-                    Event event = handler.createEvent(command.get("summary").toString(), parseDateTime(command.get("start")), parseDateTime(command.get("end")));
+                    Event event = getHandler().createEvent(
+                            command.get("summary").toString(),
+                            parseDateTime(command.get("start")),
+                            parseDateTime(command.get("end")));
                     return "I will add this to your calendar with the summary: "  + event.getSummary();
                 } catch (Exception e) {
-                    System.out.println(e.getMessage());
-                    return "I cant add this to your calendar";
+                    return calendarFailure(e);
                 }
             default:
                 return "Something went wrong with actions";
@@ -52,6 +41,17 @@ public class CalendarModule implements Module {
         }
     }
 
+    private CalendarHandler getHandler() throws Exception {
+        if (handler == null) {
+            handler = new CalendarHandler();
+        }
+        return handler;
+    }
+
+    private String calendarFailure(Exception e) {
+        System.err.println("Calendar request failed: " + e.getMessage());
+        return "Calendar isn't available: " + e.getMessage();
+    }
 
     @Override
     public String getName() {
@@ -60,16 +60,15 @@ public class CalendarModule implements Module {
 
     @Override
     public String getDescription() {
-        return "- get_today_events: params may be empty. Use this when the user asks what's on their schedule/calendar today.\n" + //
-                        "  - create_event: params MUST include:\n" + //
-                        "    - \"summary\" (string): a short title for the event\n" + //
-                        "    - \"start\" (string): exact ISO-8601 local datetime, format \"yyyy-MM-ddTHH:mm:ss\" — e.g. \"2026-07-11T15:30:00\"\n" + //
-                        "    - \"end\" (string): same format as \"start\"\n" + //
-                        "    Do NOT include a timezone offset or the letter \"Z\" — local time only, no suffix.\n" + //
-                        "    Use CURRENT_DATETIME (provided in context) to resolve relative dates/times like \"today\", \"tomorrow\",\n" + //
-                        "    \"in an hour\", or a bare time with no date.\n" + //
-                        "    If no duration or end time is given, set \"end\" to \"start\" plus 1 hour.\n" + //
-                        "      - Use when the request is unclear or doesn't fit any other module.";
+        return """
+            - get_today_events: Read today's events. Params may be empty.
+            - create_event: Create an event. Params must include:
+              - "summary": a short title
+              - "start": local ISO-8601 datetime, format "yyyy-MM-ddTHH:mm:ss"
+              - "end": local ISO-8601 datetime in the same format
+              Use CURRENT_DATETIME to resolve relative dates. If no duration or
+              end time is given, set "end" to "start" plus one hour.
+            """;
     }
 
 

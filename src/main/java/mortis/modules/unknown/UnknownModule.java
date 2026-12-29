@@ -2,12 +2,12 @@ package mortis.modules.unknown;
 
 import mortis.core.Command;
 import mortis.core.Module;
-import mortis.speech.TtsBridge;
+import mortis.speech.SpeechOutput;
 
 public class UnknownModule implements Module {
     
     @Override
-    public String execute(Command command, TtsBridge ttsBridge) {
+    public String execute(Command command, SpeechOutput speechOutput) {
         return "Sorry, I didn't catch that.";
     }
 

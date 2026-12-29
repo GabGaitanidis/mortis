@@ -1,13 +1,17 @@
 import os
 import sys
-from openwakeword.model import Model
-import sounddevice as sd
+from pathlib import Path
 
 os.environ["OMP_NUM_THREADS"] = "1"
 
-MODEL_PATH = os.getenv("MORTIS_WAKEWORD_MODEL_PATH", "/home/gabz/Downloads/hey_mortis.onnx "
-                       )
-WAKEWORD_NAME = "hey_mortis"  
+from openwakeword.model import Model
+import sounddevice as sd
+from env_utils import load_env
+
+load_env()
+
+MODEL_PATH = Path(os.getenv("MORTIS_WAKEWORD_MODEL_PATH", "")).expanduser()
+WAKEWORD_NAME = os.getenv("MORTIS_WAKEWORD_NAME", "hey_mortis")
 
 def wait_for_wake_word(model):
     samplerate = 16000
@@ -33,7 +37,11 @@ def wait_for_wake_word(model):
     sd.stop()
 
 def main():
-    model = Model(wakeword_model_paths=["/home/gabz/Downloads/hey_mortis.onnx"])
+    if not MODEL_PATH.is_file():
+        raise FileNotFoundError(
+            "Wake-word model not found. Set MORTIS_WAKEWORD_MODEL_PATH to its file path."
+        )
+    model = Model(wakeword_model_paths=[str(MODEL_PATH)])
     print("READY", flush=True)
 
     for line in sys.stdin:

@@ -1,64 +1,61 @@
 package mortis.modules.file;
-import java.io.File;
+
 import java.io.IOException;
-import java.util.Scanner;
-import java.io.FileNotFoundException;
-import java.io.FileWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.StandardCopyOption;
+
 public class FileHandler {
-    private String path;
+    private final Path path;
 
-
-    public FileHandler(String path) { 
+    public FileHandler(Path path) {
         this.path = path;
     }
 
     public boolean createFile() throws IOException {
-        File file = new File(this.path);
+        Path parent = path.getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
         try {
-            File parent = file.getParentFile();
-            if (parent != null && !parent.exists()) {
-                parent.mkdirs();
-            }
-            if (file.createNewFile()) {
-                return true;
-            } else {
-                return false;
-            }
-        } catch (IOException e) {
-            e.printStackTrace();
+            Files.createFile(path);
+            return true;
+        } catch (FileAlreadyExistsException e) {
             return false;
         }
     }
 
-    public String readFile()  {
-        File file = new File(this.path);
-        String content =  "";
-        try (Scanner scanner = new Scanner(file)) {
-            while (scanner.hasNextLine()) {
-                String data = scanner.nextLine();
-                content += data;
-            }  
-        } catch (FileNotFoundException e) {
-            e.printStackTrace();
-        }
-        return content;
+    public String readFile() throws IOException {
+        return Files.readString(path, StandardCharsets.UTF_8);
     }
 
-    public void writeFile(String content) {
-        try (FileWriter writer = new FileWriter(this.path);){
-            writer.write(content);
-            writer.close();  
-        } catch (IOException e) {
-            e.printStackTrace();
+    public void writeFile(String content) throws IOException {
+        Files.writeString(path, content, StandardCharsets.UTF_8);
+    }
+
+    public void writeFileAtomically(String content) throws IOException {
+        Path parent = path.getParent();
+        if (parent == null) {
+            throw new IOException("Cannot safely replace a file without a parent directory.");
+        }
+        Path temporary = Files.createTempFile(parent, "mortis-edit-", ".tmp");
+        try {
+            Files.writeString(temporary, content, StandardCharsets.UTF_8);
+            try {
+                Files.move(temporary, path, StandardCopyOption.ATOMIC_MOVE,
+                        StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temporary);
         }
     }
 
-    public void deleteFile() {
-        File file = new File(this.path); 
-        if (file.delete()) { 
-            System.out.println("Deleted the file: " + file.getName());
-        } else {
-            System.out.println("Failed to delete the file.");
-        }
+    public void deleteFile() throws IOException {
+        Files.delete(path);
     }
 }

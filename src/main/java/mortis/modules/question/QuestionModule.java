@@ -3,7 +3,7 @@ package mortis.modules.question;
 import mortis.ai.GroqClient;
 import mortis.core.Command;
 import mortis.core.Module;
-import mortis.speech.TtsBridge;
+import mortis.speech.SpeechOutput;
 
 public class QuestionModule implements Module {
 
@@ -14,7 +14,7 @@ public class QuestionModule implements Module {
     }
 
     @Override
-    public String execute(Command command, TtsBridge ttsBridge) throws Exception {
+    public String execute(Command command, SpeechOutput speechOutput) throws Exception {
         Object answer = command.get("answer");
         Object question = command.get("question");
 
@@ -40,13 +40,9 @@ public class QuestionModule implements Module {
     @Override
     public String getDescription() {
         return """
-            question
-            - If you already know the answer (general knowledge), put it
-              directly in params.answer.
-            - If the answer depends on data resolved at execution time
-              (e.g. it references $result[...] placeholders), put the
-              question text in params.question instead and leave answer
-              unset — it will be reasoned over once the data is resolved.
+            - answer: Answer a general-knowledge question.
+              Put a known answer in params.answer. If it depends on an earlier
+              command result, put the question in params.question instead.
             """;
     }
 }

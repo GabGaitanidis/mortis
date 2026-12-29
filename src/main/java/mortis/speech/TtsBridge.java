@@ -5,21 +5,22 @@ import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
-import java.nio.file.Path;
 
+import mortis.utils.AppPaths;
 import mortis.utils.Env;
 
-public class TtsBridge implements Speech {
+public class TtsBridge implements Speech, SpeechOutput {
     private Process process;
     private BufferedWriter writer;
     private BufferedReader reader;
 
     public void start() throws IOException {
         String pythonExecutable = Env.get("MORTIS_PYTHON_EXECUTABLE", "python3");
-        String script = Env.get("MORTIS_TTS_SCRIPT", Path.of(System.getProperty("user.dir"), "scripts", "tts.py").toString());
+        String script = Env.getPath("MORTIS_TTS_SCRIPT", AppPaths.script("tts.py")).toString();
 
         ProcessBuilder pb = new ProcessBuilder(pythonExecutable, "-u", script);
         pb.redirectErrorStream(false);
+        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
         this.process = pb.start();
         this.writer = new BufferedWriter(new OutputStreamWriter(process.getOutputStream()));
         this.reader = new BufferedReader(new InputStreamReader(process.getInputStream()));

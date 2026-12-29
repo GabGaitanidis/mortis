@@ -1,0 +1,7 @@
+numpy
+sounddevice
+soundfile
+webrtcvad-wheels
+groq
+piper-tts
+openwakeword

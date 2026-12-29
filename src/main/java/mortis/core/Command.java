@@ -1,6 +1,7 @@
 package mortis.core;
 
 import java.util.Map;
+import java.util.HashMap;
 
 public class Command {
 
@@ -13,7 +14,7 @@ public class Command {
         this.activityName = activityName;
         this.module = module;
         this.action = action;
-        this.params = params;
+        this.params = new HashMap<>(params);
     }
 
     public String getActivityName() {

@@ -5,8 +5,8 @@ import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
-import java.nio.file.Path;
 
+import mortis.utils.AppPaths;
 import mortis.utils.Env;
 
 public class WaitWakeWord implements Speech {
@@ -16,11 +16,11 @@ public class WaitWakeWord implements Speech {
 
     public void start() throws IOException {
         String executable = Env.get("MORTIS_PYTHON_EXECUTABLE", "python3");
-        String script = Env.get("MORTIS_WAKE_SCRIPT",
-                Path.of(System.getProperty("user.dir"), "scripts", "wake.py").toString());
+        String script = Env.getPath("MORTIS_WAKE_SCRIPT", AppPaths.script("wake.py")).toString();
 
         ProcessBuilder pb = new ProcessBuilder(executable, "-u", script);
         pb.redirectErrorStream(false);
+        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
         this.process = pb.start();
         this.writer = new BufferedWriter(new OutputStreamWriter(process.getOutputStream()));
         this.reader = new BufferedReader(new InputStreamReader(process.getInputStream()));

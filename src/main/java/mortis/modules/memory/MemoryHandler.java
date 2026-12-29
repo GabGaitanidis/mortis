@@ -7,13 +7,16 @@ import java.nio.file.Path;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import mortis.ai.ActivityRecord;
-import mortis.utils.Env;
+import mortis.utils.AppPaths;
 import mortis.utils.Similarity;
 
 public class MemoryHandler {
-    private final Path path = Path.of(Env.get("MEMORY_FILE", null));
+    private final Path path = AppPaths.memoryFile();
     private final ObjectMapper mapper = new ObjectMapper();
     public ActivityRecord searchActivity(String activityName) throws IOException {
+        if (!Files.isRegularFile(path)) {
+            return null;
+        }
         Double bestScore = 0.0;
         ActivityRecord bestMatchedRecord = null;
         

@@ -8,16 +8,20 @@ import java.util.Map;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import mortis.utils.Env;
+import mortis.utils.AppPaths;
 import mortis.utils.Similarity;
 
 public class Memory {
 
-    private static final Path file = Path.of(Env.get("MEMORY_FILE", null));
+    private static final Path file = AppPaths.memoryFile();
     ObjectMapper mapper;
 
     public Memory() throws IOException {
         this.mapper = new ObjectMapper();
+        Path parent = file.getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
         if (Files.notExists(file)) {
             Files.createFile(file);
         }

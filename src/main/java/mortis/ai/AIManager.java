@@ -1,31 +1,41 @@
 package mortis.ai;
 
-import java.io.FileNotFoundException;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
 
+import mortis.ai.DiaryEntry;
+import mortis.ai.DiaryStore;
 import mortis.modules.user.userprofile.ProfileStore;
-import mortis.modules.user.userprofile.ProfileUpdate;
-import mortis.modules.user.userprofile.ProfileUpdater;
 import mortis.modules.user.userprofile.UserProfile;
-import mortis.speech.*;
+import mortis.speech.SpeechOutput;
+import mortis.speech.SttBridge;
 
 public class AIManager {
     public final GroqClient client;
     private final SttBridge sttBridge;
-    private final TtsBridge ttsBridge;
-    private ProfileStore profileStore;
-    private ProfileUpdater profileUpdater;
+    private final SpeechOutput speechOutput;
+    private final ProfileStore profileStore;
+    private final DiaryStore diaryStore;
 
-    public AIManager(SttBridge sttBridge, TtsBridge ttsBridge, GroqClient client, ProfileStore profileStore) {
+    public AIManager(SttBridge sttBridge, SpeechOutput speechOutput, GroqClient client,
+                     ProfileStore profileStore, DiaryStore diaryStore) {
         this.client = client;
         this.sttBridge = sttBridge;
-        this.ttsBridge = ttsBridge;
+        this.speechOutput = speechOutput;
         this.profileStore = profileStore;
-        this.profileUpdater = new ProfileUpdater(client, new PromptBuilder(client.getModules()));
+        this.diaryStore = diaryStore;
+    }
+
+    public String listenOnce() throws Exception {
+        if (sttBridge == null) {
+            throw new IllegalStateException("Speech recognition is only available in voice mode.");
+        }
+        return sttBridge.listenOnce();
     }
 
     public String getData(ActivityMemory recentMemory, List<ActivityRecord> memoryData, Memory memory) throws Exception {
+        if (sttBridge == null) {
+            throw new IllegalStateException("Speech recognition is only available in voice mode.");
+        }
         return process(sttBridge.listenOnce(), recentMemory, memoryData, memory);
     }
 
@@ -33,37 +43,20 @@ public class AIManager {
         return process(transcript, recentMemory, memoryData, memory);
     }
 
-    private String process(String transcript, ActivityMemory recentMemory, List<ActivityRecord> memoryData, Memory memory) throws FileNotFoundException, Exception {
+    private String process(String transcript, ActivityMemory recentMemory, List<ActivityRecord> memoryData, Memory memory) throws Exception {
         System.out.println("transcript: " + transcript);
 
         if (transcript == null || transcript.isBlank() || transcript.equals("no input")) {
             try {
-                ttsBridge.speak("Call me again if you need anything");
+                speechOutput.speak("Call me again if you need anything");
             } catch(Exception ignored) {}
             return null;
         }
 
         List<ActivityRecord> relevantMatches = memory.searchRelevant(transcript, 5);
         UserProfile profile = profileStore.load();
+        List<DiaryEntry> relevantDiary = diaryStore.searchRelevant(transcript, 5);
 
-       CompletableFuture.runAsync(() -> {
-            try {
-                UserProfile profileForUpdate = profileStore.load();
-                ProfileUpdate update = profileUpdater.checkForUpdate(profileForUpdate, transcript);
-                System.out.println("[PROFILE] changed=" + update.changed);
-                if (update.changed) {
-                    update.updates.forEach(op ->
-                        System.out.println("[PROFILE] " + op.operation + " " + op.field + " = " + op.value));
-                }
-                profileStore.apply(profileForUpdate, update);
-            } catch (Exception e) {
-                throw new RuntimeException("Profile update failed", e);
-            }
-        }).exceptionally(e -> {
-            System.err.println("[PROFILE] update failed: " + e.getMessage());
-            e.printStackTrace();
-            return null;
-        });
         return client.ask(
             transcript,
             List.of("google.txt", "report.docx", "notes.md"),
@@ -71,7 +64,8 @@ public class AIManager {
             recentMemory,
             memoryData,
             relevantMatches,
-            profile
+            profile,
+            relevantDiary
         );
     }
 }

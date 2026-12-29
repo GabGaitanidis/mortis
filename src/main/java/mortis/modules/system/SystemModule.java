@@ -4,11 +4,11 @@ import java.io.IOException;
 
 import mortis.core.Command;
 import mortis.core.Module;
-import mortis.speech.TtsBridge;
+import mortis.speech.SpeechOutput;
 
 public class SystemModule implements Module{
     @Override 
-    public String execute(Command command, TtsBridge ttsBridge) throws IOException, InterruptedException {
+    public String execute(Command command, SpeechOutput speechOutput) throws IOException, InterruptedException {
         switch (command.getAction()) {
             case "open_app":
                 SystemHandler.executeCommand(command.get("command").toString());
@@ -27,11 +27,8 @@ public class SystemModule implements Module{
     @Override
     public String getDescription() {
         return """
-                system
-            - open_app(command)
-            - shutdown()
-            - volume(level | mute | unmute)
-            - get_datetime()
-                """;
+            - open_app: Launch an installed application.
+              Params: {"command": "<application command>"}.
+            """;
     }
 }

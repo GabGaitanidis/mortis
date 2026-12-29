@@ -6,10 +6,10 @@ import java.net.URISyntaxException;
 
 import mortis.core.Module;
 import mortis.core.*;
-import mortis.speech.TtsBridge;
+import mortis.speech.SpeechOutput;
 public class BroswerModule implements Module{
      @Override
-     public String execute(Command command, TtsBridge ttsBridge) throws IOException, URISyntaxException {
+     public String execute(Command command, SpeechOutput speechOutput) throws IOException, URISyntaxException {
         BrowserHandler handler = new BrowserHandler((String) command.get("url"));
 
         switch (command.getAction()) {
@@ -35,7 +35,7 @@ public class BroswerModule implements Module{
     
      @Override
      public String getName() {
-        return "broswer";
+        return "browser";
      }
 
      @Override

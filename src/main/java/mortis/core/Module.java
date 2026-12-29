@@ -2,11 +2,10 @@ package mortis.core;
 import java.io.IOException;
 import java.net.URISyntaxException;
 
-import mortis.speech.TtsBridge;
+import mortis.speech.SpeechOutput;
 
 public interface Module  {
     String getName();
     String getDescription();
-    String execute(Command command, TtsBridge ttsBridge) throws IOException, URISyntaxException, InterruptedException, Exception;
-    
+    String execute(Command command, SpeechOutput speechOutput) throws IOException, URISyntaxException, InterruptedException, Exception;
 } 

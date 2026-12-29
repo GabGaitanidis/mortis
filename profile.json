@@ -1,7 +1,11 @@
 {
-  "interests" : [ ],
-  "currentProjects" : [ ],
-  "completedProjects" : [ ],
-  "goals" : [ ],
-  "preferences" : [ ]
+  "fields" : {
+    "name" : [ "gab" ],
+    "projects" : [ "my studies" ],
+    "goals" : [ "be a better person" ],
+    "routines" : [ "I want to study, smart and explore my mind" ],
+    "important_people" : [ "my girllfriend thekla" ],
+    "preferences" : [ "energetic" ],
+    "girlfriend_name" : [ "<unspecified>" ]
+  }
 }

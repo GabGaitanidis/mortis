@@ -3,6 +3,7 @@ package mortis.modules.user.userprofile;
 import java.util.*;
 
 public class UserProfile {
+    private static final int MAX_PROMPT_LENGTH = 4000;
     private Map<String, List<String>> fields = new LinkedHashMap<>();
 
     public Map<String, List<String>> getFields() {
@@ -33,8 +34,22 @@ public class UserProfile {
         if (fields.isEmpty()) return "(nothing stored yet)";
         StringBuilder sb = new StringBuilder();
         for (Map.Entry<String, List<String>> e : fields.entrySet()) {
+            if (sb.length() >= MAX_PROMPT_LENGTH) {
+                sb.append("[Profile shortened for this request; edit profile.json to keep only useful facts.]\n");
+                break;
+            }
+            if (sb.length() + e.getKey().length() + 2 > MAX_PROMPT_LENGTH) {
+                sb.append("[Profile shortened for this request; edit profile.json to keep only useful facts.]\n");
+                break;
+            }
             sb.append(e.getKey()).append(":\n");
-            e.getValue().forEach(v -> sb.append("- ").append(v).append("\n"));
+            for (String value : e.getValue()) {
+                if (sb.length() + value.length() + 3 > MAX_PROMPT_LENGTH) {
+                    sb.append("[Profile shortened for this request; edit profile.json to keep only useful facts.]\n");
+                    break;
+                }
+                sb.append("- ").append(value).append("\n");
+            }
             sb.append("\n");
         }
         return sb.toString();

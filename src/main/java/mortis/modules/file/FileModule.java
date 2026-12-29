@@ -5,56 +5,65 @@ import java.io.IOException;
 
 import mortis.core.*;
 import java.nio.file.Path;
+import java.nio.file.Files;
 
 
-import mortis.speech.TtsBridge;
+import mortis.speech.SpeechOutput;
 
 public class FileModule implements Module{
 
     @Override
-    public String execute(Command command, TtsBridge ttsBridge) throws IOException {
-        Object path = command.get("path");
-        if (path == "") {
-            path = "Desktop";
-        }
-        String fileRoot = Path.of(System.getProperty("user.home"), "Desktop").toString();
-        FileHandler handler = new FileHandler(fileRoot + "/" + command.get("path")); 
+    public String execute(Command command, SpeechOutput speechOutput) throws IOException {
+        Path target = resolvePath(command.get("path"));
+        FileHandler handler = new FileHandler(target);
         switch (command.getAction()) {
             case "create":
-                try {
-                    handler.createFile();
-                    return "File created";
-                } catch(IOException e ) {
-                    return "I cannot create the file";
-                }
+                return handler.createFile() ? "File created." : "That file already exists.";
             case "read":
-                try {
-                    String content = handler.readFile();
-                    System.out.println(content);
-                    return "File contents: " + content;
-                } catch (Exception e) {
-                    return "I cannot read the file";
-                }
+                return handler.readFile();
 
             case "write":
-                try {
-                    handler.writeFile((String) command.get("content"));
-                    return "File written successfully";
-                } catch (Exception e) {
-                    return "I cannot write to the file";
+                Object content = command.get("content");
+                if (content == null) {
+                    throw new IllegalArgumentException("File content is required.");
                 }
+                handler.writeFile(content.toString());
+                return "File written successfully.";
 
             case "delete":
-                try {
-                    handler.deleteFile();
-                    return "File deleted successfully";
-                } catch (Exception e) {
-                    return "I cannot delete the file";
-                }
+                handler.deleteFile();
+                return "File deleted successfully.";
             default:
-                return "Something went wrong with actions";
+                throw new IllegalArgumentException("Unknown file action: " + command.getAction());
             
         }
+    }
+
+    public static Path resolvePath(Object value) throws IOException {
+        if (value == null || value.toString().isBlank()) {
+            throw new IllegalArgumentException("A file path relative to Desktop is required.");
+        }
+        Path supplied = Path.of(value.toString());
+        if (supplied.isAbsolute()) {
+            throw new IllegalArgumentException("Use a path relative to Desktop.");
+        }
+        Path root = Path.of(System.getProperty("user.home"), "Desktop")
+                .toAbsolutePath().normalize();
+        Path canonicalRoot = Files.exists(root) ? root.toRealPath() : root;
+        Path target = canonicalRoot.resolve(supplied).normalize();
+        if (target.equals(canonicalRoot) || !target.startsWith(canonicalRoot)) {
+            throw new IllegalArgumentException("File paths must stay inside Desktop.");
+        }
+        Path existing = target;
+        while (existing != null && existing.startsWith(canonicalRoot)
+                && !Files.exists(existing, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            existing = existing.getParent();
+        }
+        if (existing != null && existing.startsWith(canonicalRoot)
+                && !existing.toRealPath().startsWith(canonicalRoot)) {
+            throw new IllegalArgumentException("File paths must stay inside Desktop.");
+        }
+        return target;
     }
 
     @Override
@@ -66,13 +75,11 @@ public class FileModule implements Module{
     @Override
     public String getDescription() {
         return """
-                - create_folder: params MUST include "path" (string)
-      - create: params MUST include "path" (string)
-      - write: params MUST include "path" (string) and "content" (string; use "" if no content was specified — if content is "", use action "create" instead)
-      - read: params MUST include "path" (string)
-      - delete: params MUST include "path" (string)
-
-                """;
+            - create: Create a file. Params: {"path": "<path relative to Desktop>"}.
+            - read: Read a file. Params: {"path": "<path relative to Desktop>"}.
+            - write: Write to a file. Params: {"path": "<path relative to Desktop>", "content": "<text>"}.
+            - delete: Delete a file. Params: {"path": "<path relative to Desktop>"}.
+            """;
     }
 
 }

@@ -3,3 +3,9 @@ target/
 files/
 tokens/
 resources/
+.venv/
+__pycache__/
+*.py[cod]
+memory.jsonl
+profile.json
+diary.sqlite*

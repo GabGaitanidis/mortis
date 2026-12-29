@@ -20,8 +20,9 @@ import mortis.ai.ActivityRecord;
 import mortis.ai.AIManager;
 import mortis.ai.Memory;
 import mortis.core.CommandRouter;
-import mortis.speech.TtsBridge;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import mortis.speech.GuiSpeechOutput;
+import mortis.speech.SpeechOutput;
 
 import java.util.List;
 
@@ -30,9 +31,9 @@ public class TextModeWindow extends Application {
     private static AIManager manager;
     private static CommandRouter router;
     private static ObjectMapper mapper;
-    private static TtsBridge ttsBridge;
     private static List<ActivityRecord> memoryData;
     private static Memory memory;
+    private static SpeechOutput speechOutput;
 
     private static final String BG_PAGE = "#141414";
     private static final String BG_CARD = "#1c1c1c";
@@ -44,13 +45,13 @@ public class TextModeWindow extends Application {
     private static final String ACCENT = "#5b9bd5";
 
     public static void launchWindow(AIManager m, CommandRouter r, ObjectMapper map,
-                                     TtsBridge tts, List<ActivityRecord> data, Memory mem) {
+                                     List<ActivityRecord> data, Memory mem, SpeechOutput output) {
         manager = m;
         router = r;
         mapper = map;
-        ttsBridge = tts;
         memoryData = data;
         memory = mem;
+        speechOutput = output;
         Application.launch(TextModeWindow.class);
     }
 
@@ -62,7 +63,7 @@ public class TextModeWindow extends Application {
         statusDot.setTextFill(Color.web("#4caf50"));
         statusDot.setFont(Font.font(10));
 
-        Label statusText = new Label("Listening for wake word");
+        Label statusText = new Label("Ready");
         statusText.setTextFill(Color.web(TEXT_MUTED));
         statusText.setFont(Font.font("System", 13));
 
@@ -84,10 +85,13 @@ public class TextModeWindow extends Application {
         responseLabel.setTextFill(Color.web(TEXT_SECONDARY));
         responseLabel.setFont(Font.font("System", 13));
 
-        Label responseText = new Label("Say something to get started.");
+        Label responseText = new Label("Type a command to get started.");
         responseText.setTextFill(Color.web(TEXT_PRIMARY));
         responseText.setFont(Font.font("System", 14));
         responseText.setWrapText(true);
+        if (speechOutput instanceof GuiSpeechOutput guiSpeechOutput) {
+            guiSpeechOutput.setMessageHandler(message -> Platform.runLater(() -> responseText.setText(message)));
+        }
 
         VBox responseCard = new VBox(6, responseLabel, responseText);
         responseCard.setPadding(new Insets(14));
@@ -124,13 +128,13 @@ public class TextModeWindow extends Application {
                     String result = Mortis.processTextInput(text, manager, router, mapper, sessionMemory, memoryData, memory);
                     Platform.runLater(() -> {
                         responseText.setText(result != null ? result : "No response.");
-                        statusText.setText("Listening for wake word");
+                        statusText.setText("Ready");
                         statusDot.setTextFill(Color.web("#4caf50"));
                     });
                 } catch (Exception ex) {
                     Platform.runLater(() -> {
                         responseText.setText("Error: " + ex.getMessage());
-                        statusText.setText("Listening for wake word");
+                        statusText.setText("Ready");
                         statusDot.setTextFill(Color.web("#4caf50"));
                     });
                 }

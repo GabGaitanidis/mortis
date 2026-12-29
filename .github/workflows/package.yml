@@ -1,0 +1,95 @@
+name: Build desktop packages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            package_type: deb
+          - os: macos-latest
+            package_type: dmg
+          - os: windows-latest
+            package_type: msi
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Verify project
+        run: ./mvnw -B clean verify
+        shell: bash
+
+      - name: Install Linux package tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y fakeroot
+        shell: bash
+
+      - name: Smoke test text mode without optional services
+        run: |
+          MORTIS_DATA_DIR=target/smoke-data \
+          MORTIS_PYTHON_EXECUTABLE=not-installed \
+          CREDENTIALS_FILE_PATH=/not-installed/google-credentials.json \
+          ./mvnw -q exec:java -Dexec.args=--textConsole </dev/null | grep -F "Text mode."
+        shell: bash
+
+      - name: Prepare application files
+        run: |
+          mkdir -p target/package-input/scripts target/installers
+          cp target/mortis-1.0-SNAPSHOT-jar-with-dependencies.jar target/package-input/mortis.jar
+          cp scripts/env_utils.py scripts/stt.py scripts/tts.py scripts/wake.py target/package-input/scripts/
+          cp scripts/requirements-voice.txt target/package-input/scripts/
+        shell: bash
+
+      - name: Build native installer
+        env:
+          PACKAGE_TYPE: ${{ matrix.package_type }}
+        run: |
+          package_options=()
+          case "$RUNNER_OS" in
+            macOS)
+              package_options+=(--mac-package-identifier com.mortis.app)
+              ;;
+            Windows)
+              package_options+=(--win-menu --win-shortcut)
+              ;;
+            Linux)
+              package_options+=(--linux-package-name mortis --linux-shortcut)
+              ;;
+            *)
+              echo "Unsupported packaging platform: $RUNNER_OS" >&2
+              exit 1
+              ;;
+          esac
+
+          jpackage \
+            --type "$PACKAGE_TYPE" \
+            --name Mortis \
+            --app-version 1.0.0 \
+            --input target/package-input \
+            --main-jar mortis.jar \
+            --main-class mortis.Mortis \
+            --arguments "--text" \
+            --dest target/installers \
+            "${package_options[@]}"
+        shell: bash
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mortis-${{ matrix.os }}
+          path: target/installers/*
+          if-no-files-found: error

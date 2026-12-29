@@ -6,7 +6,7 @@ import java.util.Map;
 import mortis.ai.ActivityRecord;
 import mortis.core.Command;
 import mortis.core.Module;
-import mortis.speech.TtsBridge;
+import mortis.speech.SpeechOutput;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -16,21 +16,19 @@ public class MemoryModule implements Module{
     public MemoryModule() {
         this.handler = new MemoryHandler();
     }
-    private void recall(Map<String, Object> params, TtsBridge ttsBridge) throws IOException {
-        String activityName = params.get("activityName").toString();
+    private String recall(Map<String, Object> params) throws IOException {
+        Object activityNameValue = params.get("activityName");
+        if (activityNameValue == null || activityNameValue.toString().isBlank()) {
+            return "I need to know what you're asking about.";
+        }
+        String activityName = activityNameValue.toString();
 
         String field = params.getOrDefault("field", "all").toString();
-        if (activityName == null || activityName.isBlank()) {
-            ttsBridge.speak("I need to know what you're asking about.");
-            return;
-        }
         ActivityRecord record = handler.searchActivity(activityName);
         if (record == null) {
-            ttsBridge.speak("I don't have anything on that.");
-            return;
+            return "I don't have anything on that.";
         }
-        String answer = formatField(record, field);
-        ttsBridge.speak(answer);
+        return formatField(record, field);
     }
 
      private String formatField(ActivityRecord record, String field) {
@@ -49,11 +47,10 @@ public class MemoryModule implements Module{
         return DateTimeFormatter.ofPattern("MMMM d 'at' h:mm a").format(dt);
     }
     @Override
-    public String execute(Command command, TtsBridge ttsBridge) throws IOException {
+    public String execute(Command command, SpeechOutput speechOutput) throws IOException {
         switch (command.getAction()) {
             case "recall":
-                recall(command.getParams(), ttsBridge);
-                return "";
+                return recall(command.getParams());
             case "store":
                 return "I will remember that";
                 
@@ -65,11 +62,14 @@ public class MemoryModule implements Module{
 
     @Override
     public String getName() {
-        return "";
+        return "memory";
     }
 
     @Override
     public String getDescription() {
-        return "";
+        return """
+            - recall: Find a previously recorded activity.
+              Params: {"activityName": "<activity>", "field": "all|target|timestamp|action"}.
+            """;
     }
 }

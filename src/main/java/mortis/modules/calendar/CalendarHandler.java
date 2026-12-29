@@ -18,12 +18,15 @@ import com.google.api.services.calendar.model.EventDateTime;
 import com.google.api.services.calendar.model.Events;
 
 import mortis.utils.Env;
+import mortis.utils.AppPaths;
 
-import java.io.File;
-import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -34,10 +37,10 @@ public class CalendarHandler {
 
     private static final String APPLICATION_NAME = "Mortis Calendar";
     private static final JsonFactory JSON_FACTORY = GsonFactory.getDefaultInstance();
-    private static final String TOKENS_DIRECTORY_PATH = Env.get(
-        "GOOGLE_TOKENS_PATH",System.getProperty("user.home") + "/.mortis/tokens");
-    private static final String CREDENTIALS_FILE_PATH = Env.get(
-        "CREDENTIALS_FILE_PATH", "/home/gabz/Desktop/projects/mortis/files/credentials.json");
+    private static final Path TOKENS_DIRECTORY_PATH = Env.getPath(
+        "GOOGLE_TOKENS_PATH", AppPaths.dataDirectory().resolve("tokens"));
+    private static final Path CREDENTIALS_FILE_PATH = Env.getPath(
+        "CREDENTIALS_FILE_PATH", AppPaths.configDirectory().resolve("google-credentials.json"));
     private static final List<String> SCOPES = Collections.singletonList(CalendarScopes.CALENDAR);
     private final Calendar service;
 
@@ -49,12 +52,21 @@ public class CalendarHandler {
     }
 
     private Credential getCredentials(HttpTransport httpTransport) throws Exception {
-        InputStream in = new FileInputStream(CREDENTIALS_FILE_PATH);
-        GoogleClientSecrets clientSecrets = GoogleClientSecrets.load(JSON_FACTORY, new InputStreamReader(in));
+        if (!Files.isRegularFile(CREDENTIALS_FILE_PATH)) {
+            throw new FileNotFoundException(
+                    "Google Calendar credentials not found at " + CREDENTIALS_FILE_PATH
+                            + ". Set CREDENTIALS_FILE_PATH to enable calendar access.");
+        }
+        Files.createDirectories(TOKENS_DIRECTORY_PATH);
+        GoogleClientSecrets clientSecrets;
+        try (InputStream in = Files.newInputStream(CREDENTIALS_FILE_PATH);
+             InputStreamReader reader = new InputStreamReader(in, StandardCharsets.UTF_8)) {
+            clientSecrets = GoogleClientSecrets.load(JSON_FACTORY, reader);
+        }
 
         GoogleAuthorizationCodeFlow flow = new GoogleAuthorizationCodeFlow.Builder(
                 httpTransport, JSON_FACTORY, clientSecrets, SCOPES)
-                .setDataStoreFactory(new FileDataStoreFactory(new File(TOKENS_DIRECTORY_PATH)))
+                .setDataStoreFactory(new FileDataStoreFactory(TOKENS_DIRECTORY_PATH.toFile()))
                 .setAccessType("offline")
                 .build();
 
